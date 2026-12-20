@@ -67,25 +67,15 @@ final class DisplaysModel {
         refresh()
         follower = BuiltinFollower(displays)
         monitor = DisplayMonitor { [weak self] in
-            Task { @MainActor in
-                // Keep Displays Off: a display the user turned off stays off when it's
-                // plugged back in. Turning it on removes it from turnedOff.
-                if UnplugSettings.keepOffAfterRestart { self?.pendingTurnOff = UnplugSettings.turnedOff }
-                self?.turnOffPending()
-                self?.brightnessControl.reset()
-                self?.refresh()
-                self?.followExternalDisplays()
-            }
+            Task { @MainActor in self?.displaysChanged() }
         }
         // A Mac left with no screen can go to display sleep, or sleep entirely
-        // with the lid closed, before the built-in screen comes back, so check
-        // again when displays or the Mac wake.
+        // with the lid closed, before the built-in screen comes back, and a monitor
+        // can come back online while still asleep, so check again when displays or
+        // the Mac wake.
         wakeObservers = [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification].map {
             NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in
-                    self?.refresh()
-                    self?.followExternalDisplays()
-                }
+                Task { @MainActor in self?.displaysChanged() }
             }
         }
         // Coming back from System Settings, for example after allowing the login item.
@@ -95,6 +85,16 @@ final class DisplaysModel {
             Task { @MainActor in self?.rereadSystemSettings() }
         }
         applyShortcuts()
+    }
+
+    private func displaysChanged() {
+        // Keep Displays Off: a display the user turned off stays off when it's
+        // plugged back in. Turning it on removes it from turnedOff.
+        if UnplugSettings.keepOffAfterRestart { pendingTurnOff = UnplugSettings.turnedOff }
+        turnOffPending()
+        brightnessControl.reset()
+        refresh()
+        followExternalDisplays()
     }
 
     func refresh() {
@@ -239,7 +239,7 @@ final class DisplaysModel {
                 try manager.disconnect(builtin)
                 log.notice("A monitor connected, so the built-in screen turned off")
             } catch {
-                log.error("Couldn't turn the built-in screen off: \(error.localizedDescription, privacy: .public)")
+                log.error("Couldn't turn the built-in screen off yet; trying again on the next display change or wake: \(error.localizedDescription, privacy: .public)")
             }
             refresh()
         case .none:
@@ -285,6 +285,7 @@ final class DisplaysModel {
             } else {
                 try manager.disconnect(display)
             }
+            if display.isBuiltin { follower.userChanged() }
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -300,6 +301,7 @@ final class DisplaysModel {
 
     func connectAll() {
         let failures = manager.connectAll()
+        if !failures.contains(where: { $0.0.isBuiltin }) { follower.userChanged() }
         lastError = failures.first.map { $0.1.localizedDescription }
         unreachable.formUnion(failures.map { $0.0.uuid })
         refresh()

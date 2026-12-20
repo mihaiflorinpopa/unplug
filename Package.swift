@@ -11,7 +11,7 @@ let package = Package(
     ],
     dependencies: [
         // Auto-updates for the menu bar app.
-        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.9.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
     ],
     targets: [
         .target(name: "UnplugCore"),
