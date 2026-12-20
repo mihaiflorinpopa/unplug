@@ -117,6 +117,45 @@ final class BuiltinFollowerTests: XCTestCase {
         XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .turnOff)
     }
 
+    // The user kept the built-in screen on next to the monitor. Waking up
+    // mustn't turn it off when the option is off.
+    func testBuiltinKeptOnStaysOnWhenMonitorsComeBackAfterWake() {
+        var follower = BuiltinFollower([builtin(on: true), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+    }
+
+    func testStopsAskingToTurnBuiltinOffWhenTheMonitorsGo() {
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: true), .none)
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: true), .none)
+    }
+
+    // After a restore, the monitor comes back asleep (the turn-off fails), then
+    // drops out again. When it's back, the built-in screen still turns off.
+    func testMonitorsDroppingOutAgainAfterAFailedTurnOffStillTurnBuiltinOff() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .turnOff)
+    }
+
+    // Once the built-in screen is off, however that happened (the follower, the
+    // CLI, Keep Displays Off), the restore is over: turning it on again with the
+    // CLI keeps it on.
+    func testBuiltinOffEndsTheRestore() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+    }
+
     func testDoesNothingWithoutABuiltinScreen() {
         var follower = BuiltinFollower([monitor("A")])
         XCTAssertEqual(follower.update([], turnOffWithExternal: true), .none)
