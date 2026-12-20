@@ -44,6 +44,10 @@
     <true/>
     <key>SURequireSignedFeed</key>
     <true/>
+    <key>SURequireFeedBundleIdentifier</key>
+    <true/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
     <key>NSSupportsSuddenTermination</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
