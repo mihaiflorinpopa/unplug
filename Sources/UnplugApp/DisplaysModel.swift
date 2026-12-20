@@ -259,9 +259,7 @@ final class DisplaysModel {
             return
         }
         do {
-            // keepChoice: it's back for safety, and still counts as one the user
-            // turned off, so it turns off again when the monitors return.
-            try manager.connect(builtin, keepChoice: true)
+            try manager.connect(builtin)
             follower.restored()
             log.notice("The built-in screen is back on (try \(attempt + 1))")
         } catch {
@@ -281,13 +279,13 @@ final class DisplaysModel {
     }
 
     func setConnected(_ display: Display, _ connected: Bool) {
-        if display.isBuiltin { follower.userChanged() }
         do {
             if connected {
                 try manager.connect(display)
             } else {
                 try manager.disconnect(display)
             }
+            if display.isBuiltin { follower.userChanged() }
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -302,8 +300,8 @@ final class DisplaysModel {
     }
 
     func connectAll() {
-        follower.userChanged()
         let failures = manager.connectAll()
+        if builtin?.isConnected == false, !failures.contains(where: { $0.0.isBuiltin }) { follower.userChanged() }
         lastError = failures.first.map { $0.1.localizedDescription }
         unreachable.formUnion(failures.map { $0.0.uuid })
         refresh()

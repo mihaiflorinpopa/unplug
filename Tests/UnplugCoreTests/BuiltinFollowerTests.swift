@@ -156,6 +156,41 @@ final class BuiltinFollowerTests: XCTestCase {
         XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
     }
 
+    // A different monitor after a restore, like a projector in a meeting room,
+    // isn't the setup the user turned the built-in screen off for.
+    func testADifferentMonitorAfterARestoreLeavesBuiltinOn() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("P")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+    }
+
+    // The option is on, but the user turned the built-in screen back on next to
+    // the monitor. Waking up mustn't turn it off again.
+    func testBuiltinKeptOnNextToAMonitorStaysOnAfterWakeWithTheOptionOn() {
+        var follower = BuiltinFollower([builtin(on: true), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: true), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .none)
+    }
+
+    // Plugging a monitor in with the lid closed, then opening the lid, doesn't
+    // count as the monitor connecting.
+    func testOpeningTheLidOnAMonitorLeavesBuiltinOn() {
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([], turnOffWithExternal: true), .none)
+        XCTAssertEqual(follower.update([monitor("A")], turnOffWithExternal: true), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .none)
+    }
+
+    func testSwitchingTheOptionOffStopsAPendingTurnOff() {
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .none)
+    }
+
     func testDoesNothingWithoutABuiltinScreen() {
         var follower = BuiltinFollower([monitor("A")])
         XCTAssertEqual(follower.update([], turnOffWithExternal: true), .none)
