@@ -14,6 +14,9 @@ public struct BuiltinFollower {
     /// External displays (UUIDs) that were on at the last change, to notice one
     /// being plugged in or the last one going away.
     private var externals: Set<String>
+    /// Monitors that went away while others stayed, since a dock's monitors
+    /// leave one at a time and can come back in another order.
+    private var gone: Set<String> = []
     /// Set when the last external display goes away while the built-in screen
     /// is off, until the built-in screen is back on.
     public private(set) var restorePending = false
@@ -37,14 +40,16 @@ public struct BuiltinFollower {
         let before = externals
         let now = Self.externals(displays)
         externals = now
+        gone = gone.union(before.subtracting(now)).subtracting(now)
         // With the lid closed the built-in screen isn't listed, which says nothing
         // about it, so only the monitors are tracked until it's back.
         guard let builtin = displays.first(where: \.isBuiltin) else { return .none }
         if now.isEmpty {
             if !before.isEmpty {
-                away = (before, builtin.isConnected && !turnOffPending)
+                away = (gone, builtin.isConnected && !turnOffPending)
                 if !builtin.isConnected { restorePending = true }
             }
+            gone = []
             turnOffPending = false
         } else {
             restorePending = false
@@ -85,6 +90,7 @@ public struct BuiltinFollower {
     public mutating func userChanged() {
         restorePending = false
         away = nil
+        gone = []
         turnOffPending = false
     }
 

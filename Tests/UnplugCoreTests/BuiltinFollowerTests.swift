@@ -156,6 +156,17 @@ final class BuiltinFollowerTests: XCTestCase {
         XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
     }
 
+    // Unplugging a dock, monitors leave one at a time and can come back in
+    // another order (seen on a dock with two monitors).
+    func testMonitorsLeavingOneByOneAndReturningInAnotherOrder() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A"), monitor("B")])
+        XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("B")], turnOffWithExternal: false), .turnOff)
+    }
+
     // A different monitor after a restore, like a projector in a meeting room,
     // isn't the setup the user turned the built-in screen off for.
     func testADifferentMonitorAfterARestoreLeavesBuiltinOn() {
