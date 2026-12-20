@@ -202,6 +202,36 @@ final class BuiltinFollowerTests: XCTestCase {
         XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .none)
     }
 
+    // A drop-out is a few seconds. Monitors coming back much later, or a
+    // monitor unplugged long before, follow the setting instead.
+    func testMonitorsBackAfterTheWindowFollowTheSetting() {
+        let t0 = Date()
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false, at: t0), .turnOn)
+        follower.restored()
+        let later = t0 + BuiltinFollower.window + 1
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false, at: later), .none)
+    }
+
+    func testAMonitorUnpluggedLongBeforeIsNotPartOfTheDropOut() {
+        let t0 = Date()
+        var follower = BuiltinFollower([builtin(on: false), monitor("A"), monitor("B")])
+        XCTAssertEqual(follower.update([builtin(on: false), monitor("B")], turnOffWithExternal: false, at: t0), .none)
+        let later = t0 + BuiltinFollower.window + 1
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false, at: later), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false, at: later + 5), .none)
+    }
+
+    func testAFailedTurnOffIsDroppedAfterTheWindow() {
+        let t0 = Date()
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true, at: t0), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true, at: t0 + 5), .turnOff)
+        let later = t0 + BuiltinFollower.window + 1
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true, at: later), .none)
+    }
+
     func testDoesNothingWithoutABuiltinScreen() {
         var follower = BuiltinFollower([monitor("A")])
         XCTAssertEqual(follower.update([], turnOffWithExternal: true), .none)

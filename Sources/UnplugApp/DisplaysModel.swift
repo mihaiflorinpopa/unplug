@@ -301,7 +301,7 @@ final class DisplaysModel {
 
     func connectAll() {
         let failures = manager.connectAll()
-        if builtin?.isConnected == false, !failures.contains(where: { $0.0.isBuiltin }) { follower.userChanged() }
+        if !failures.contains(where: { $0.0.isBuiltin }) { follower.userChanged() }
         lastError = failures.first.map { $0.1.localizedDescription }
         unreachable.formUnion(failures.map { $0.0.uuid })
         refresh()
