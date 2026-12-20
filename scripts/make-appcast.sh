@@ -9,6 +9,7 @@ VERSION="$(tr -d '[:space:]' < VERSION)"
 DMG="build/Unplug-$VERSION.dmg"
 PLIST=build/Unplug.app/Contents/Info.plist
 BUILD="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST")"
 PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$PLIST" 2>/dev/null || true)"
 [ -n "$PUBLIC_KEY" ] || { echo "Resources/sparkle-public-key.txt is missing, so the app can't verify updates." >&2; exit 1; }
 
@@ -40,6 +41,8 @@ cat > build/appcast.xml <<XML
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Unplug</title>
+    <!-- Checked by Sparkle 2.11 and later (SURequireFeedBundleIdentifier); older copies ignore it. -->
+    <sparkle:bundleIdentifier>$BUNDLE_ID</sparkle:bundleIdentifier>
     <item>
       <title>Unplug $VERSION</title>
       <pubDate>$DATE</pubDate>
