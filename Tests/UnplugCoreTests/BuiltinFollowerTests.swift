@@ -67,6 +67,56 @@ final class BuiltinFollowerTests: XCTestCase {
         XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: false), .none)
     }
 
+    // On wake, monitors on a dock can drop out for a few seconds. The built-in
+    // screen comes back meanwhile, so the Mac always has a screen, and turns off
+    // again when they return, because the user had turned it off.
+    func testBuiltinTurnsOffAgainWhenMonitorsComeBackAfterWake() {
+        for option in [true, false] {
+            var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+            XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: option), .turnOn)
+            follower.restored()
+            XCTAssertEqual(follower.update([builtin(on: true)], turnOffWithExternal: option), .none)
+            XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: option), .turnOff)
+            XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: option), .none)
+        }
+    }
+
+    func testTurningBuiltinOnYourselfAfterARestoreKeepsItOn() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        follower.userChanged()
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .none)
+    }
+
+    // A monitor can be online but still asleep, so turning the built-in screen
+    // off fails (it would be the last active display). Ask again on later changes.
+    func testKeepsAskingToTurnBuiltinOffUntilItIsOff() {
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .turnOff)
+        XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: true), .none)
+        XCTAssertEqual(follower.update([builtin(on: false), monitor("A")], turnOffWithExternal: true), .none)
+    }
+
+    func testTurningBuiltinOnYourselfStopsTheTurnOff() {
+        var follower = BuiltinFollower([builtin(on: true)])
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .turnOff)
+        follower.userChanged()
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: true), .none)
+    }
+
+    // With the lid closed the built-in screen isn't listed at all. That says
+    // nothing about it, so it mustn't change what the follower remembers.
+    func testLidClosedAfterARestoreStillTurnsBuiltinOffWhenTheLidOpens() {
+        var follower = BuiltinFollower([builtin(on: false), monitor("A")])
+        XCTAssertEqual(follower.update([builtin(on: false)], turnOffWithExternal: false), .turnOn)
+        follower.restored()
+        XCTAssertEqual(follower.update([], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([monitor("A")], turnOffWithExternal: false), .none)
+        XCTAssertEqual(follower.update([builtin(on: true), monitor("A")], turnOffWithExternal: false), .turnOff)
+    }
+
     func testDoesNothingWithoutABuiltinScreen() {
         var follower = BuiltinFollower([monitor("A")])
         XCTAssertEqual(follower.update([], turnOffWithExternal: true), .none)
